@@ -159,7 +159,7 @@ final class WPES_Core {
 	 *
 	 * @since 1.0
 	 */
-	public function default_options() {
+	public static function default_options() {
 		$settings = array(
 			'disabled'       => false,
 			'wc_search'      => false,
@@ -192,9 +192,16 @@ final class WPES_Core {
 			return $this->wpes_settings;
 		}
 
-		if ( ! empty( $_REQUEST['wpessid'] ) ) {
-			$wpessid = intval( $_REQUEST['wpessid'] );
+		$override_wpessid = false;
 
+		if ( ! empty( $_REQUEST['wpessid'] ) ) {
+			$override_wpessid =  intval( $_REQUEST['wpessid'] );
+		}
+
+		$override_wpessid = apply_filters( 'wp_es_override_setting_id', $override_wpessid );
+
+		if ( $override_wpessid ) {
+			$wpessid = $override_wpessid;
 			// Set the current setting ID only if setting post exist for backend OR option value exist for front-end.
 			if ( ( is_admin() && get_post_type( $wpessid ) === 'wpes_setting' ) || ( ! is_admin() && ! empty( get_option( "wp_es_options_$wpessid" ) ) ) ) {
 				$this->current_setting_id = $wpessid;
@@ -280,30 +287,31 @@ final class WPES_Core {
 	 */
 	public function wp_es_pre_get_posts( $query ) {
 		if ( $this->is_search( $query ) ) {
+			$current_settings = apply_filters( 'wp_es_modify_settings', $this->wpes_settings, $query );
 
 			// Set post types.
-			if ( ! empty( $this->wpes_settings['post_types'] ) ) {
-				if ( isset( $_GET['post_type'] ) && in_array( esc_attr( $_GET['post_type'] ), (array) $this->wpes_settings['post_types'], true ) ) {
+			if ( ! empty( $current_settings['post_types'] ) ) {
+				if ( isset( $_GET['post_type'] ) && in_array( esc_attr( $_GET['post_type'] ), (array) $current_settings['post_types'], true ) ) {
 					$query->query_vars['post_type'] = (array) esc_attr( $_GET['post_type'] );
 				} else {
-					$query->query_vars['post_type'] = (array) $this->wpes_settings['post_types'];
+					$query->query_vars['post_type'] = (array) $current_settings['post_types'];
 				}
 			}
 
 			// Set date query to exclude resutls.
-			if ( ! empty( $this->wpes_settings['exclude_date'] ) ) {
+			if ( ! empty( $current_settings['exclude_date'] ) ) {
 				$query->set(
 					'date_query',
 					array(
 						array(
-							'after' => $this->wpes_settings['exclude_date'],
+							'after' => $current_settings['exclude_date'],
 						),
 					)
 				);
 			}
 
 			// Set posts page page.
-			$posts_per_page = intval( $this->wpes_settings['posts_per_page'] ); // Putting in extra line just to get rid off from WP svn pre-commit hook error.
+			$posts_per_page = intval( $current_settings['posts_per_page'] ); // Putting in extra line just to get rid off from WP svn pre-commit hook error.
 			if ( ! empty( $posts_per_page ) ) {
 				$query->set( 'posts_per_page', $posts_per_page );
 			}
@@ -316,7 +324,7 @@ final class WPES_Core {
 					$query->set( 'perm', 'readable' ); // Check if current user can read private posts.
 				}
 
-				if ( ! empty( $this->wpes_settings['media_types'] ) ) {
+				if ( ! empty( $current_settings['media_types'] ) ) {
 					$this->include_mime_type = true;
 					// If there is any mime type set in WP_Query already then remove it.
 					if ( $query->get( 'post_mime_type' ) ) {
@@ -326,17 +334,17 @@ final class WPES_Core {
 			}
 
 			// Set orderby.
-			if ( ! empty( $this->wpes_settings['orderby'] ) ) {
-				$query->set( 'orderby', $this->wpes_settings['orderby'] );
+			if ( ! empty( $current_settings['orderby'] ) ) {
+				$query->set( 'orderby', $current_settings['orderby'] );
 			}
 
 			// Set results order.
-			if ( in_array( $this->wpes_settings['order'], array( 'DESC', 'ASC' ), true ) && 'DESC' !== $this->wpes_settings['order'] ) {
-				$query->set( 'order', $this->wpes_settings['order'] );
+			if ( in_array( $current_settings['order'], array( 'DESC', 'ASC' ), true ) && 'DESC' !== $current_settings['order'] ) {
+				$query->set( 'order', $current_settings['order'] );
 			}
 
 			// Set exact match.
-			if ( 'yes' === $this->wpes_settings['exact_match'] ) {
+			if ( 'yes' === $current_settings['exact_match'] ) {
 				$query->set( 'exact', true );
 				$query->set( 'sentence', true );
 			}
@@ -359,6 +367,8 @@ final class WPES_Core {
 			return $search; // Do not proceed if does not match our search conditions.
 		}
 
+		$current_settings = apply_filters( 'wp_es_modify_settings', $this->wpes_settings, $wp_query );
+
 		$q         = $wp_query->query_vars;
 		$n         = ! empty( $q['exact'] ) ? '' : '%';
 		$search    = '';
@@ -373,7 +383,7 @@ final class WPES_Core {
 		$terms_relation_type = apply_filters( 'wp_es_terms_relation_type', null );
 
 		if ( ! in_array( $terms_relation_type, array( 'AND', 'OR' ), true ) ) {
-			$terms_relation_type = ( intval( $this->wpes_settings['terms_relation'] ) === 2 ) ? 'OR' : 'AND';
+			$terms_relation_type = ( intval( $current_settings['terms_relation'] ) === 2 ) ? 'OR' : 'AND';
 		}
 
 		foreach ( (array) $q['search_terms'] as $term ) {
@@ -382,34 +392,34 @@ final class WPES_Core {
 
 			// change query as per plugin settings.
 			$or = '';
-			if ( ! empty( $this->wpes_settings ) ) {
+			if ( ! empty( $current_settings ) ) {
 				$search .= "{$searchand} (";
 
 				// if post title search is enabled.
-				if ( ! empty( $this->wpes_settings['title'] ) ) {
+				if ( ! empty( $current_settings['title'] ) ) {
 					$search .= $wpdb->prepare( "($wpdb->posts.post_title LIKE %s)", $term );
 					$or      = ' OR ';
 				}
 
 				// if content search is enabled.
-				if ( ! empty( $this->wpes_settings['content'] ) ) {
+				if ( ! empty( $current_settings['content'] ) ) {
 					$search .= $or;
 					$search .= $wpdb->prepare( "($wpdb->posts.post_content LIKE %s)", $term );
 					$or      = ' OR ';
 				}
 
 				// if excerpt search is enabled.
-				if ( ! empty( $this->wpes_settings['excerpt'] ) ) {
+				if ( ! empty( $current_settings['excerpt'] ) ) {
 					$search .= $or;
 					$search .= $wpdb->prepare( "($wpdb->posts.post_excerpt LIKE %s)", $term );
 					$or      = ' OR ';
 				}
 
 				// if post meta search is enabled.
-				if ( ! empty( $this->wpes_settings['meta_keys'] ) ) {
+				if ( ! empty( $current_settings['meta_keys'] ) ) {
 					$meta_key_or = '';
 
-					foreach ( $this->wpes_settings['meta_keys'] as $key_slug ) {
+					foreach ( $current_settings['meta_keys'] as $key_slug ) {
 						$search     .= $or . $meta_key_or;
 						$search     .= $wpdb->prepare( '(espm.meta_key = %s AND espm.meta_value LIKE %s)', $key_slug, $term );
 						$or          = '';
@@ -420,10 +430,10 @@ final class WPES_Core {
 				}
 
 				// if taxonomies search is enabled.
-				if ( ! empty( $this->wpes_settings['taxonomies'] ) ) {
+				if ( ! empty( $current_settings['taxonomies'] ) ) {
 					$tax_or = '';
 
-					foreach ( $this->wpes_settings['taxonomies'] as $tax ) {
+					foreach ( $current_settings['taxonomies'] as $tax ) {
 						$search .= $or . $tax_or;
 						$search .= $wpdb->prepare( '(estt.taxonomy = %s AND est.name LIKE %s)', $tax, $term );
 						$or      = '';
@@ -434,7 +444,7 @@ final class WPES_Core {
 				}
 
 				// If authors search is enabled.
-				if ( ! empty( $this->wpes_settings['authors'] ) ) {
+				if ( ! empty( $current_settings['authors'] ) ) {
 					$search .= $or;
 					$search .= $wpdb->prepare( '(esusers.display_name LIKE %s)', $term );
 				}
@@ -460,7 +470,7 @@ final class WPES_Core {
 		$search = $this->add_mime_type_where( $search );
 
 		// Join Table.
-		add_filter( 'posts_join_request', array( $this, 'wp_es_join_table' ) );
+		add_filter( 'posts_join_request', array( $this, 'wp_es_join_table' ), 10, 2 );
 
 		// Request distinct results.
 		add_filter(
@@ -488,23 +498,25 @@ final class WPES_Core {
 	 * @param string $join query for join.
 	 * @return string $join query for join.
 	 */
-	public function wp_es_join_table( $join ) {
+	public function wp_es_join_table( $join, $query ) {
 		global $wpdb;
 
+		$current_settings = apply_filters( 'wp_es_modify_settings', $this->wpes_settings, $query );
+
 		// join post meta table.
-		if ( ! empty( $this->wpes_settings['meta_keys'] ) ) {
+		if ( ! empty( $current_settings['meta_keys'] ) ) {
 			$join .= " LEFT JOIN $wpdb->postmeta espm ON ($wpdb->posts.ID = espm.post_id) ";
 		}
 
 		// join taxonomies table.
-		if ( ! empty( $this->wpes_settings['taxonomies'] ) ) {
+		if ( ! empty( $current_settings['taxonomies'] ) ) {
 			$join .= " LEFT JOIN $wpdb->term_relationships estr ON ($wpdb->posts.ID = estr.object_id) ";
 			$join .= " LEFT JOIN $wpdb->term_taxonomy estt ON (estr.term_taxonomy_id = estt.term_taxonomy_id) ";
 			$join .= " LEFT JOIN $wpdb->terms est ON (estt.term_id = est.term_id) ";
 		}
 
 		// Join the users table.
-		if ( ! empty( $this->wpes_settings['authors'] ) ) {
+		if ( ! empty( $current_settings['authors'] ) ) {
 			$join .= " LEFT JOIN $wpdb->users esusers ON ($wpdb->posts.post_author = esusers.ID) ";
 		}
 
