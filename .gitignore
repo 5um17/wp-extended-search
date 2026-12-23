@@ -5,7 +5,7 @@
 /.vscode
 /CLAUDE.local.md
 /tmp
-/.DS_Store
+.DS_Store
 /.phpcs.xml
 /phpcs.xml
 /.claude/tools/
