@@ -11,9 +11,9 @@
  * Author: 5um17
  * Author URI: https://www.secretsofgeeks.com
  * Text Domain: wp-extended-search
- * Version: 2.2.1
- * Requires at least: 4.9
- * Requires PHP: 7.0
+ * Version: 2.3.0
+ * Requires at least: 6.1
+ * Requires PHP: 7.4
  * Description: Extend search functionality to search in selected post meta, taxonomies, post types, and all authors.
  * License: GPLv3
  * License URI: http://www.gnu.org/licenses/gpl-3.0.html
@@ -71,7 +71,7 @@ if ( is_admin() ) {
  * @since 2.0
  * @return WPES_Core returns WPES_Core instance.
  */
-function WPES() {
+function WPES() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid -- Public API, cannot be renamed.
 	return WPES_Core::instance();
 }
 
@@ -83,8 +83,8 @@ function WPES() {
  * @param bool  $print true for print false to return. Default true.
  * @return string Search form HTML.
  */
-function wpes_search_form( $args, $print = true ) {
-	if ( true == $print ) {
+function wpes_search_form( $args, $print = true ) { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.printFound -- Parameter name is public API (PHP 8 named arguments).
+	if ( $print ) {
 		echo WPES()->wpes_search_form->get_search_form( $args );
 		return;
 	}
@@ -92,5 +92,6 @@ function wpes_search_form( $args, $print = true ) {
 	return WPES()->wpes_search_form->get_search_form( $args );
 }
 
+// phpcs:ignore Squiz.Commenting.InlineComment.InvalidEndChar
 // Start the show <3
 WPES();

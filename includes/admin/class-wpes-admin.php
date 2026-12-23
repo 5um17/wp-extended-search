@@ -67,7 +67,8 @@ class WPES_Admin {
 	 *
 	 * @since 1.0
 	 */
-	public function wp_es_page(){ ?>
+	public function wp_es_page() {
+		?>
 		<div class="wrap">
 			<h2>WP Extended Search <?php _e( 'Settings', 'wp-extended-search' ); ?></h2>
 			<?php settings_errors(); ?>
@@ -628,7 +629,7 @@ class WPES_Admin {
 	 * @param bool  $selected Set to <code>true</code> when using in select else <code>false</code>.
 	 * @return string checked="checked" or selected="selected" or blank string.
 	 */
-	public function wp_es_checked( $value = false, $array = array(), $selected = false ) {
+	public function wp_es_checked( $value = false, $array = array(), $selected = false ) { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.arrayFound
 		if ( in_array( $value, $array, true ) ) {
 			$checked = $selected ? 'selected="selected"' : 'checked="checked"';
 		} else {
@@ -647,7 +648,7 @@ class WPES_Admin {
 	 * @return string disabled="disabled" or blank string.
 	 */
 	public function wp_es_disabled( $first_value, $second_value = true ) {
-		if ( $first_value == $second_value ) { // phpcs:ignore loose comparison
+		if ( $first_value == $second_value ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
 			return 'disabled="disabled"';
 		}
 

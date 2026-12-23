@@ -86,6 +86,14 @@ final class WPES_Core {
 	private $include_mime_type = false;
 
 	/**
+	 * The search query that the join and DISTINCT filters were added for.
+	 *
+	 * @since 2.3.0
+	 * @var WP_Query|null
+	 */
+	private $filtered_query = null;
+
+	/**
 	 * Default Constructor
 	 *
 	 * @since 1.0
@@ -359,10 +367,11 @@ final class WPES_Core {
 			return $search; // Do not proceed if does not match our search conditions.
 		}
 
-		$q         = $wp_query->query_vars;
-		$n         = ! empty( $q['exact'] ) ? '' : '%';
-		$search    = '';
-		$searchand = '';
+		$q            = $wp_query->query_vars;
+		$n            = ! empty( $q['exact'] ) ? '' : '%';
+		$search       = '';
+		$searchand    = '';
+		$search_terms = array_filter( (array) ( $q['search_terms'] ?? array() ), 'strlen' );
 
 		/**
 		 * Filter the term relation type OR/AND.
@@ -376,7 +385,7 @@ final class WPES_Core {
 			$terms_relation_type = ( intval( $this->wpes_settings['terms_relation'] ) === 2 ) ? 'OR' : 'AND';
 		}
 
-		foreach ( (array) $q['search_terms'] as $term ) {
+		foreach ( $search_terms as $term ) {
 
 			$term = $n . $wpdb->esc_like( $term ) . $n;
 
@@ -459,16 +468,13 @@ final class WPES_Core {
 		// Maybe add mime type query.
 		$search = $this->add_mime_type_where( $search );
 
-		// Join Table.
-		add_filter( 'posts_join_request', array( $this, 'wp_es_join_table' ) );
-
-		// Request distinct results.
-		add_filter(
-			'posts_distinct_request',
-			function() {
-				return 'DISTINCT';
-			}
-		);
+		// Join the tables and request distinct results only when there are search terms. Removed again in posts_request.
+		if ( ! empty( $search_terms ) ) {
+			$this->filtered_query = $wp_query;
+			add_filter( 'posts_join_request', array( $this, 'wp_es_join_table' ) );
+			add_filter( 'posts_distinct_request', array( $this, 'distinct_request' ) );
+			add_filter( 'posts_request', array( $this, 'remove_query_filters' ), 10, 2 );
+		}
 
 		/**
 		 * Filter search query return by plugin.
@@ -509,6 +515,36 @@ final class WPES_Core {
 		}
 
 		return $join;
+	}
+
+	/**
+	 * Request distinct results, so the meta, taxonomy and author joins don't return a post more than once.
+	 *
+	 * @since 2.3.0
+	 * @return string DISTINCT keyword.
+	 */
+	public function distinct_request() {
+		return 'DISTINCT';
+	}
+
+	/**
+	 * Remove the join and DISTINCT filters once the search query's SQL is built, so they don't leak into later queries.
+	 *
+	 * @since 2.3.0
+	 * @param string   $request  SQL query.
+	 * @param WP_Query $wp_query Query the SQL belongs to.
+	 * @return string Unchanged SQL query.
+	 */
+	public function remove_query_filters( $request, $wp_query ) {
+		// Another query can run while the search is being built; only clean up for the search itself.
+		if ( $wp_query === $this->filtered_query ) {
+			remove_filter( 'posts_join_request', array( $this, 'wp_es_join_table' ) );
+			remove_filter( 'posts_distinct_request', array( $this, 'distinct_request' ) );
+			remove_filter( 'posts_request', array( $this, 'remove_query_filters' ) );
+			$this->filtered_query = null;
+		}
+
+		return $request;
 	}
 
 	/**
@@ -596,7 +632,10 @@ final class WPES_Core {
 			$query = $wp_query;
 		}
 
-		if ( ! empty( $query->is_search ) && ! empty( $query->get( 's' ) ) && empty( $query->get( 'suppress_filters' ) ) && empty( $query->get( 'disable_wpes' ) ) && ! $this->is_bbPress_search() ) {
+		// Handle an empty search only for the main query; secondary queries need a search term.
+		$has_search = trim( $query->get( 's' ) ) !== '' || $query->is_main_query();
+
+		if ( ! empty( $query->is_search ) && $has_search && empty( $query->get( 'suppress_filters' ) ) && empty( $query->get( 'disable_wpes' ) ) && ! $this->is_bbPress_search() ) {
 
 			if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
 				return isset( $_REQUEST['wpessid'] ); // Only alter REST query results when wpessid is set.
@@ -618,7 +657,7 @@ final class WPES_Core {
 		// Disable WPES for Query Loop block when "Inherit query from template" is disabled.
 		add_action(
 			'query_loop_block_query_vars',
-			function( $query, $block ) {
+			function ( $query, $block ) {
 				if ( empty( $block->context['query']['inherit'] ) ) {
 					$query['disable_wpes'] = true;
 				}

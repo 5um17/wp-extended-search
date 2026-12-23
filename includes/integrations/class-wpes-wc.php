@@ -121,7 +121,9 @@ class WPES_WC {
 				's' => get_search_query(),
 			);
 
-			WPES()->current_setting_id ? array_push( $query_arr, array( 'wpessid' => WPES()->current_setting_id ) ) : '';
+			if ( WPES()->current_setting_id ) {
+				$query_arr['wpessid'] = WPES()->current_setting_id;
+			}
 
 			add_filter(
 				'woocommerce_product_add_to_cart_url',
@@ -131,5 +133,4 @@ class WPES_WC {
 			);
 		}
 	}
-
 }

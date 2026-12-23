@@ -69,7 +69,7 @@ class WPES_Search_Widget extends WP_Widget {
 	 */
 	public function widget( $args, $instance ) {
 		// Returns blank string if current setting ID does belong to widget.
-		if ( ! empty( WPES()->current_setting_id ) && WPES()->current_setting_id != $instance['wpessid'] ) { // phpcs:ignore loose comparison
+		if ( ! empty( WPES()->current_setting_id ) && WPES()->current_setting_id != $instance['wpessid'] ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual
 			return '';
 		}
 
@@ -90,7 +90,6 @@ class WPES_Search_Widget extends WP_Widget {
 		wpes_search_form( $instance );
 
 		echo $args['after_widget'];
-
 	}
 
 	/**

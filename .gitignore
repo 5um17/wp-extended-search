@@ -3,3 +3,9 @@
 /build
 /vendor
 /.vscode
+/CLAUDE.local.md
+/tmp
+/.DS_Store
+/.phpcs.xml
+/phpcs.xml
+/.claude/tools/

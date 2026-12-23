@@ -114,7 +114,7 @@ class WPES_Search_Form {
 		$args['wpessid'] = ! empty( $args['wpessid'] ) ? intval( $args['wpessid'] ) : false;
 
 		// Returns blank string if current setting ID does belong to widget.
-		// phpcs:ignore WordPress.PHP.StrictComparisons.LooseComparison
+		// phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual
 		if ( ! empty( WPES()->current_setting_id ) && WPES()->current_setting_id != $args['wpessid'] ) {
 			return '';
 		}
@@ -129,10 +129,10 @@ class WPES_Search_Form {
 		// Load search form template if exist for specific setting. e.g. wpes-searchform-1 where 1 is setting ID.
 		$template_file        = empty( $args['wpessid'] ) ? 'wpes-searchform.php' : 'wpes-searchform-' . $args['wpessid'] . '.php';
 		$search_form_template = locate_template( $template_file );
-		// phpcs:ignore WordPress.PHP.StrictComparisons.LooseComparison
+		// phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual
 		if ( '' != $search_form_template ) {
 			ob_start();
-			require( $search_form_template );
+			require $search_form_template;
 			$form = ob_get_clean();
 
 			// Add wpessid hidden field to search form.

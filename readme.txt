@@ -1,10 +1,10 @@
 === WP Extended Search ===
 Contributors: 5um17
 Tags: search, advanced search, category search, tag search, woocommerce search
-Requires at least: 4.9
-Tested up to: 6.8
-Requires PHP: 7.0
-Stable tag: 2.2.1
+Requires at least: 6.1
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 2.3.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -84,6 +84,13 @@ Also, you can add a complete custom template for each search setting in the them
 2.0 went through code refactoring and major feature updates. Please make a complete site backup before upgrading.
 
 == Changelog ==
+
+= 2.3.0 - 2026-12-23 =
+* Empty searches on the search results page now follow the search setting, e.g. its selected post types.
+* Fixed plugin's search query changes affecting other queries on the same page.
+* Fixed search setting not being kept in WooCommerce add to cart links on the search results page.
+* Minimum required versions are now WordPress 6.1 and PHP 7.4.
+* Tested up to WordPress 7.2.
 
 = 2.2.1 - 2025-04-21 =
 * Fixed translations warnings with WP 6.8

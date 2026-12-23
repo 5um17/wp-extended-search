@@ -32,6 +32,9 @@ module.exports = function (grunt) {
                     '!composer.json',
                     '!composer.lock',
                     '!vendor/**',
+                    '!CLAUDE.md',
+                    '!CLAUDE.local.md',
+                    '!tmp/**',
                 ],
                 dest: './build'
             }
